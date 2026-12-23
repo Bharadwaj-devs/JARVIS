@@ -1447,25 +1447,38 @@ Validation:
 
 Task 3 acceptance is therefore complete. The evidence collected here is the input to Task 4.
 
-## Task 4 — Microphone Reliability Fix — NEXT (PHASE 1B)
+## Task 4 — Microphone Reliability Fix — COMPLETE (PHASE 1B)
 
-Use the Task 3 telemetry to identify the smallest proven discard/delay boundary.
+Implementation:
 
-Do not tune thresholds or redesign the audio path without evidence from the observed boundary.
+- Changed `core/echo.py` only — commit `0fedff7`.
+- Removed the warm-up condition that forcibly classified every block as non-speech.
+  - Before: `speech = (not warming) and best_res >= thr`
+  - After:  `speech = best_res >= thr`
+- Residual calibration and gain-learning behavior remain intact.
+- No changes to `main.py`, queue policy, echo-tail duration, threshold constants,
+  `_run / _RELEARN_RUN`, wake/sleep logic, or Phase 1A code.
 
-## Task 4 — Microphone Reliability Fix
-
-Patch the smallest proven boundary.
-
-Acceptance:
+Live validation on the actual Windows microphone runtime:
 
 ```text
-user speech reaches Gemini reliably
-no permanent speaking-state lockout
-no unexplained queue starvation
+4,661 microphone callbacks
+~15.6 Hz callback cadence
+3,297 successful audio sends to Gemini
+1,153 speaking-gate drops
+137 echo-gate drops
+Zero asleep, PTT, mute, phone or queue-full drops
+Queue depth: 0 at final snapshot
+Queue wait p99: 3.6 ms
+Send wait p99: 2.8 ms
+Three input overflows were recorded
 ```
 
-## Task 5 — Truthful Tool Failure Channel
+Known limitation: The user reports that very short, rapid replies are occasionally missed.
+This is currently acceptable to the user. Task 4 does not claim perfect speech capture and
+does not propose further threshold tuning.
+
+## Task 5 — Truthful Tool Failure Channel — NEXT
 
 Inspect and patch:
 
@@ -1483,7 +1496,7 @@ forced tool exception
 → no duplicate spoken response
 ```
 
-Only after these five tasks should application/file verification and the result-delivery watchdog be implemented.
+Only after Task 5 should application/file verification and the result-delivery watchdog be implemented.
 
 ---
 
