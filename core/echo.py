@@ -243,10 +243,11 @@ class EchoGuard:
 
             # Learning happens in two stages, and the order matters both times.
             #
-            # While warming up, learn from EVERY block. Judging first is a trap:
-            # in a poor room the very first echo block already sits above any
-            # sensible starting bar, so it would be called a voice, never be
-            # learned from, and the room would stay mis-characterised forever.
+            # While warming up, speech classification still uses the normal
+            # threshold (speech = best_res >= thr). Blocks classified below
+            # the threshold continue populating residual calibration so the
+            # room can be characterised. Gain learning is deferred until
+            # warm-up is complete.
             #
             # Once warm, learn only from blocks BELOW the bar. Feeding the
             # user's own blocks back in is the opposite trap: they lift the
@@ -254,7 +255,7 @@ class EchoGuard:
             # thing it is watching for.
             warming = len(self._residuals) < _WARMUP
             thr = self.threshold
-            speech = (not warming) and best_res >= thr
+            speech = best_res >= thr
 
             if speech:
                 self._run += 1
