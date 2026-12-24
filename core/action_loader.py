@@ -100,12 +100,7 @@ class ActionRegistry:
         rec = self._actions.get(name)
         if rec is None or not rec.valid:
             return f"Action '{name}' is not available."
-        try:
-            return _call_handler(rec.handler, parameters, ctx or {}) or "Done."
-        except Exception as e:
-            self._logger(f"Action '{name}' crashed during run(): {e}")
-            traceback.print_exc()
-            return f"Tool '{name}' failed: {e}"
+        return _call_handler(rec.handler, parameters, ctx or {}) or "Done."
 
 
 def _call_handler(fn: Callable, parameters: dict, ctx: dict) -> str:

@@ -39,7 +39,7 @@ Release milestone:
 - **Task 2 — Sleep/Wake State Fix: COMPLETE.**
 - **Task 3 — Microphone Path Instrumentation: COMPLETE.**
 - **Task 4 — Microphone Reliability Fix: COMPLETE.**
-- **Task 5 — Truthful Tool Failure Channel: NEXT.**
+- **Task 5 — Truthful Tool Failure Channel: COMPLETE.**
 
 ## Phase 1B Scope
 
@@ -121,24 +121,60 @@ Known limitation: The user reports that very short, rapid replies are occasional
 This is currently acceptable to the user. Task 4 does not claim perfect speech capture and
 does not propose further threshold tuning.
 
+## Task 5 — Completion Evidence
+
+Task 5 is complete. The fix was applied to `main.py`, `core/action_loader.py`, and
+`core/plugin_loader.py` only.
+
+Implementation:
+
+- `main.py::_execute_tool`:
+  - Moved `save_memory` special case inside the protected exception-handling boundary.
+  - Preserved its successful response exactly: `{"result": "ok", "silent": True}`.
+  - Genuine exceptions now produce `result = f"[TOOL_FAILED] Tool '{name}' failed: {e}"`.
+  - Retained `traceback.print_exc()` diagnostics.
+  - `speak_error(name, e)` is still called from the exception handler.
+- `main.py::speak_error`:
+  - Kept UI error logging via `self.ui.write_log()`.
+  - Removed the `self.speak()` call — no `send_client_content()` is invoked from this helper,
+    preventing fake user turns during the tool-response pipeline.
+- `core/action_loader.py::ActionRegistry.run`:
+  - Removed the `try/except` wrapper that swallowed handler exceptions.
+  - Genuine handler exceptions now propagate to `_execute_tool()` for centralized handling.
+  - Invalid/unavailable action handling preserved (returns string, not exception).
+- `core/plugin_loader.py::PluginRegistry.run`:
+  - Removed the `try/except` wrapper and duplicate `self._notify()` call.
+  - Genuine plugin handler exceptions now propagate to `_execute_tool()`.
+  - Unavailable/disabled plugin handling preserved (returns string, not exception).
+
+Validation (mocked/synthetic integration — not live Gemini runtime):
+
+```text
+1. Built-in tool exception → [TOOL_FAILED] in FunctionResponse, send_client_content() count = 0
+2. Action handler exception → [TOOL_FAILED] in FunctionResponse, send_client_content() count = 0
+3. Plugin handler exception → [TOOL_FAILED] in FunctionResponse, send_client_content() count = 0
+4. save_memory exception → [TOOL_FAILED] in FunctionResponse, send_client_content() count = 0
+5. Normal successful tool call → unchanged result string, no error logs
+6. Successful save_memory → {"result": "ok", "silent": True}, no error logs
+7. Mixed batch (one failure + one success) → both FunctionResponses collected,
+   send_tool_response() called exactly once, successful call preserved
+8. Successful action scheduling metadata → preserved (e.g., "WHEN_IDLE")
+9. Failed action scheduling metadata → preserved (e.g., "INTERRUPT")
+10. Successful plugin scheduling metadata → preserved
+11. Failed plugin scheduling metadata → preserved
+```
+
+- `python -m py_compile main.py core/action_loader.py core/plugin_loader.py` — passes
+- `git diff --check` — passes
+- No permanent test files created. Temporary verification scripts were discarded.
+
+Distinction: This validation used mocked/synthetic registries and a fake UI session —
+it does not constitute live Gemini runtime validation. Live runtime validation remains
+pending.
+
 ## Next step
 
-Run **Task 5 — Truthful Tool Failure Channel**.
+Run **Task 6 — Application/File Verification + Result-Delivery Watchdog**.
 
-Inspect and patch:
-
-```text
-main.py::_execute_tool
-main.py::speak_error
-```
-
-Acceptance:
-
-```text
-forced tool exception
-→ [TOOL_FAILED] FunctionResponse
-→ no fake user turn
-→ no duplicate spoken response
-```
-
-Only after Task 5 should application/file verification and the result-delivery watchdog be implemented.
+Application/file verification and the result-delivery watchdog should be
+implemented after Task 5. No implementation has been started for these yet.
